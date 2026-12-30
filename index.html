@@ -17,7 +17,7 @@
     .table-wrap { overflow-x: auto; max-height: 550px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 9px 10px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }
-    th { background: #f8f9fa; color: #495057; position: sticky; top: 0; cursor: pointer; user-select: none; z-index: 2; }
+    th { background: #f8f9fa; color: #495057; position: sticky; top: 0; cursor: pointer; user-index: 2; }
     th:hover { background: #e9ecef; color: #000; }
     td:nth-child(1), th:nth-child(1), td:nth-child(2), th:nth-child(2), td:nth-child(3), th:nth-child(3) { text-align: left; }
     tr:hover { background: #f8f9fa; }
@@ -136,6 +136,7 @@
   const api1 = `${p1[0]}/${p1[1]}.${p1[2]}/${p1[3]}`;
   const p2 = ["https:/", "histdatafeed", "vps.com.vn", "tradingview/history"];
   const api2 = `${p2[0]}/${p2[1]}.${p2[2]}/${p2[3]}`;
+  const ssiUrl = "https://" + ["iboard-query", "ssi", "com", "vn"].join(".") + "/stock/exchange/";
   const chartBase = ["https:/", "fireant.vn/charts/content/symbols/"].join("/");
 
   // Từ điển ánh xạ nhóm ngành chuẩn
@@ -236,7 +237,7 @@
   }
 
   async function startScan(forceRefresh = false) {
-    const cached = sessionStorage.getItem('full_market_pro_v1');
+    const cached = sessionStorage.getItem('full_market_pro_v2');
     if (cached && !forceRefresh) {
       rows = JSON.parse(cached);
       draw();
@@ -245,12 +246,29 @@
 
     rows = [];
     let allSymbols = [];
-    try {
-      const resList = await fetch('data/symbols.json?t=' + Date.now()).then(r => r.json());
-      if (Array.isArray(resList) && resList.length > 50) allSymbols = resList;
-    } catch (e) {}
+    document.getElementById('statusText').innerText = "Đang tải danh sách toàn bộ 3 sàn (HOSE, HNX, UPCOM)...";
 
-    // Dự phòng nếu chưa chạy Actions
+    // Tự động lấy danh sách 1.600+ mã trực tiếp từ trình duyệt Việt Nam qua API mở của SSI
+    for (const fl of ["hose", "hnx", "upcom"]) {
+      try {
+        const res = await fetch(ssiUrl + fl).then(r => r.json());
+        (res.data || []).forEach(d => {
+          if (d.stockSymbol && d.stockSymbol.length === 3 && /^[A-Z]+$/.test(d.stockSymbol)) {
+            allSymbols.push({ s: d.stockSymbol, f: fl.toUpperCase() });
+          }
+        });
+      } catch (e) {}
+    }
+
+    // Dự phòng nếu SSI tạm bảo trì thì đọc từ data/symbols.json
+    if (allSymbols.length < 200) {
+      try {
+        const resList = await fetch('data/symbols.json?t=' + Date.now()).then(r => r.json());
+        if (Array.isArray(resList) && resList.length > 50) allSymbols = resList;
+      } catch (e) {}
+    }
+
+    // Dự phòng cuối cùng nếu cả 2 nguồn trên lỗi
     if (allSymbols.length === 0) {
       allSymbols = Object.keys(sectorMap).map(s => ({ s, f: "HOSE" }));
     }
@@ -271,7 +289,7 @@
     rows.sort((a, b) => b.gtgd20 - a.gtgd20);
     
     if (rows.length > 0) {
-      sessionStorage.setItem('full_market_pro_v1', JSON.stringify(rows));
+      sessionStorage.setItem('full_market_pro_v2', JSON.stringify(rows));
     }
     draw();
   }
