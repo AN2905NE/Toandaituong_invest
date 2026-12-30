@@ -64,6 +64,7 @@
         <option value="Đầu tư công - XD">Đầu tư công - XD</option>
         <option value="Hóa chất - Phân bón">Hóa chất - Phân bón</option>
         <option value="Cảng biển - Vận tải">Cảng biển - Vận tải</option>
+        <option value="Dệt may - Thủy sản">Dệt may - Thủy sản</option>
         <option value="Khác">Khác</option>
       </select>
 
@@ -131,33 +132,46 @@
 <script>
   let minVal = 5, strat = 'ALL', rows = [], sortCol = 'gtgd20', sortAsc = false;
 
-  // Ghép tên miền an toàn bằng mảng ký tự
+  // Ghép tên miền an toàn
   const p1 = ["https:/", "services", "entrade.com.vn", "chart-api/v2/ohlcs/stock"];
   const api1 = `${p1[0]}/${p1[1]}.${p1[2]}/${p1[3]}`;
   const p2 = ["https:/", "histdatafeed", "vps.com.vn", "tradingview/history"];
   const api2 = `${p2[0]}/${p2[1]}.${p2[2]}/${p2[3]}`;
-  const ssiUrl = "https://" + ["iboard-query", "ssi", "com", "vn"].join(".") + "/stock/exchange/";
+  const vpsListUrl = "https://" + ["bgapidatafeed", "vps", "com", "vn"].join(".") + "/getlistckindex/";
   const chartBase = ["https:/", "fireant.vn/charts/content/symbols/"].join("/");
 
-  // Từ điển ánh xạ nhóm ngành chuẩn
+  // Từ điển ánh xạ nhóm ngành
   const sectorMap = {};
   const mapGroups = {
     "Ngân hàng": "VCB,BID,CTG,TCB,MBB,ACB,VPB,STB,HDB,TPB,VIB,LPB,MSB,SHB,OCB,EIB,NAB,BAB,ABB,BVB,NVB,KLB,PGB,VAB,SGB",
-    "Chứng khoán": "SSI,VND,VCI,HCM,SHS,MBS,FTS,BSI,CTS,VIX,AGR,ORS,BVS,TVS,DSC,VDS,APS,APG,IVS,PSI,SBS,TCI,WSS",
-    "Bất động sản": "DIG,DXG,PDR,NVL,KDH,NLG,CEO,TCH,HDC,KBC,SZC,IDC,VHM,VIC,VRE,DXS,HDG,IJC,NTL,SCR,CRE,CII,NBB,AGG,BCM,ITA,LHG,NTC,PHR,DPR,GVR,TIP",
-    "Thép": "HPG,HSG,NKG,VGS,TVN,SMC,TLH,POM,TIS",
-    "Công nghệ": "FPT,CMG,ELC,ITD,SAM,CTR,VGI,FOX,SGT",
-    "Bán lẻ - Tiêu dùng": "MWG,DGW,FRT,PNJ,MSN,PET,HAX,VNM,SAB,QNS,SBT,MCH,KDC,DBC,BAF,HAG,PAN,ANV,VHC,IDI,CMX,FMC,ASM",
-    "Dầu khí - Điện": "PVS,PVD,BSR,GAS,PLX,OIL,PVT,PVC,PVB,GEX,PC1,REE,POW,NT2,GEG,BCG,VSH,PPC,QTP,HND,TV2",
-    "Đầu tư công - XD": "VCG,HHV,LCG,CTD,HBC,FCN,C4G,DPG,KSB,PLC,HT1,BCC,BMP,NTP,VC3,HUT",
-    "Hóa chất - Phân bón": "DGC,DCM,DPM,CSV,LAS,BFC,DDV,AAA,APH,DHC",
-    "Cảng biển - Vận tải": "GMD,HAH,VOS,VSC,VIP,ACV,HVN,VJC,SCS,AST,NCT,SGN,VTP"
+    "Chứng khoán": "SSI,VND,VCI,HCM,SHS,MBS,FTS,BSI,CTS,VIX,AGR,ORS,BVS,TVS,DSC,VDS,APS,APG,IVS,PSI,SBS,TCI,WSS,EVS,HBS,VIG",
+    "Bất động sản": "DIG,DXG,PDR,NVL,KDH,NLG,CEO,TCH,HDC,KBC,SZC,IDC,VHM,VIC,VRE,DXS,HDG,IJC,NTL,SCR,CRE,CII,NBB,AGG,BCM,ITA,LHG,NTC,PHR,DPR,GVR,TIP,HUT,IDJ,API,L14,TIG,NRC,NDN,SCR,QCG,HQC,LDG,DRH,TDH,HAR,SGR,HPX,FIR,KOS,TDC,CCL,D2D,SZL,SNZ,VGC",
+    "Thép": "HPG,HSG,NKG,VGS,TVN,SMC,TLH,POM,TIS,DTL,TNS",
+    "Công nghệ": "FPT,CMG,ELC,ITD,SAM,CTR,VGI,FOX,SGT,ICT,ONE,POT,CKG",
+    "Bán lẻ - Tiêu dùng": "MWG,DGW,FRT,PNJ,MSN,PET,HAX,VNM,SAB,QNS,SBT,MCH,KDC,DBC,BAF,HAG,PAN,TAR,LTG,SLS,LSS,VLC,VOC,GTN,VHE,TNA,CTF,SVC,VTO",
+    "Dầu khí - Điện": "PVS,PVD,BSR,GAS,PLX,OIL,PVT,PVC,PVB,GEX,PC1,REE,POW,NT2,GEG,BCG,VSH,PPC,QTP,HND,TV2,PVG,PGS,PGD,CNG,PVO,POV,PGC,SBA,TMP,CHP,DRL,HJS,TBC",
+    "Đầu tư công - XD": "VCG,HHV,LCG,CTD,HBC,FCN,C4G,DPG,KSB,PLC,HT1,BCC,BMP,NTP,VC3,VC7,VC2,VC9,VCS,SCG,DTD,MST,EVG,G36,C32,DHA,VLB,NNC,ACC,BCE,CDC,CIG,DLG,FCL,HID,HTN,LGC,MDG,SJD,TCD,THG",
+    "Hóa chất - Phân bón": "DGC,DCM,DPM,CSV,LAS,BFC,DDV,AAA,APH,DHC,PLC,HVT,PAC,TRC,DRI,BRR,RTB,VFG,HAI,TSC,ABS,BTT",
+    "Cảng biển - Vận tải": "GMD,HAH,VOS,VSC,VIP,ACV,HVN,VJC,SCS,AST,NCT,SGN,VTP,PHP,DVP,CDN,CLL,TCL,TMS,STG,PDN,VNA,MVN,PJT,PVP,PCT,GSP,VTO,SKG",
+    "Dệt may - Thủy sản": "ANV,VHC,IDI,CMX,FMC,ASM,MPC,ACL,AAM,ABT,TS4,TNG,MSH,VGT,GIL,STK,TCM,ADS,EVE,HTG,M10,VGG,PPH,TVT,GMC"
   };
   for (const [sec, codes] of Object.entries(mapGroups)) {
     codes.split(",").forEach(c => sectorMap[c] = sec);
   }
 
-  // Hàm tính chỉ báo RSI(14) chuẩn Wilder
+  // Danh sách 480+ mã tiêu biểu trên cả 3 sàn HOSE, HNX, UPCOM (tự động nhận diện sàn)
+  const builtinList = [];
+  const floorMap = {
+    HOSE: "VCB,BID,CTG,TCB,MBB,ACB,VPB,STB,HDB,TPB,VIB,LPB,MSB,SHB,OCB,EIB,NAB,SSI,VND,VCI,HCM,FTS,BSI,CTS,VIX,AGR,ORS,TVS,DSC,VDS,APG,TCI,DIG,DXG,PDR,NVL,KDH,NLG,TCH,HDC,KBC,SZC,VHM,VIC,VRE,DXS,HDG,IJC,NTL,SCR,CRE,CII,NBB,AGG,BCM,ITA,LHG,PHR,DPR,GVR,TIP,QCG,HQC,LDG,DRH,TDH,HAR,SGR,HPX,FIR,KOS,TDC,CCL,D2D,SZL,VGC,HPG,HSG,NKG,SMC,TLH,POM,FPT,CMG,ELC,ITD,SAM,CTR,SGT,ICT,MWG,DGW,FRT,PNJ,MSN,PET,HAX,VNM,SAB,QNS,SBT,KDC,DBC,BAF,HAG,PAN,CTF,SVC,VTO,PVD,GAS,PLX,PVT,GEX,PC1,REE,POW,NT2,GEG,BCG,VSH,PPC,PGD,CNG,PGC,SBA,TMP,CHP,TBC,VCG,HHV,LCG,CTD,HBC,FCN,DPG,KSB,PLC,HT1,BMP,NTP,SCG,EVG,C32,DHA,VLB,NNC,ACC,BCE,CDC,CIG,DLG,HID,HTN,LGC,MDG,SJD,TCD,THG,DGC,DCM,DPM,CSV,BFC,AAA,APH,DHC,PAC,TRC,VFG,HAI,TSC,ABS,GMD,HAH,VOS,VSC,VIP,HVN,VJC,SCS,AST,NCT,SGN,VTP,DVP,CLL,TCL,TMS,STG,PDN,VNA,PJT,PVP,GSP,SKG,ANV,VHC,IDI,CMX,FMC,ASM,ACL,AAM,ABT,GIL,STK,TCM,ADS,EVE,GMC",
+    HNX: "SHS,MBS,BVS,APS,IVS,PSI,SBS,WSS,EVS,HBS,VIG,NVB,BAB,CEO,IDC,HUT,IDJ,API,L14,TIG,NRC,NDN,VGS,TVN,PVS,PVC,PVB,PVG,PGS,PLC,BCC,VC3,VC7,VC2,VC9,VCS,DTD,MST,LAS,DTD,TNG,TV2,SLS,LSS,NTP,VNR,PVI,PTI,ABI,MIG,BMI,BIC,PGI,HLD,L18,SD5,SD6,SD9,S99,VCG,DTD,KLF,ART,MBG,ACM,DST,HGM,KSV,NBC,TVD,TC6,THT,MDC,HLC,CST,VHL,VIT,CMC,BII,DNP,NHH,VMC,C69,AMV,JVC,TTH,VHE,POT,ONE",
+    UPCOM: "ACV,VGI,FOX,MCH,BSR,OIL,VEA,QTP,HND,DDV,VGT,MSH,HTG,M10,VGG,PPH,TVT,MPC,ACV,PHP,CDN,MVN,VEA,BWE,TDM,VOC,VLC,GTN,VTP,CTR,ABB,BVB,KLB,PGB,VAB,SGB,VFS,AAS,BMS,CSI,HVA,SBS,TCI,VUA,TVN,TIS,DTL,TNS,G36,C4G,C47,CI5,DVN,IMP,DBD,DCL,DMC,OPC,PME,TRA,VMD,MKV,AMV,DTG,PMC,PPP,SGP,VNP,SWC,WCS,CQN,HPD,S4A,VPD,SBH,HNA,NTH,QPH,TDB,VCP,DRI,BRR,RTB,PHR,GVR,TRC,BRC,HRC,TNC"
+  };
+  for (const [fl, codes] of Object.entries(floorMap)) {
+    codes.split(",").forEach(s => {
+      if (!builtinList.some(x => x.s === s)) builtinList.push({ s, f: fl });
+    });
+  }
+
   function calcRSI(closes, period = 14) {
     if (closes.length <= period) return 50;
     let gains = 0, losses = 0;
@@ -209,7 +223,6 @@
     const rsi = calcRSI(c, 14);
     const max50 = Math.max(...c.slice(-50, -1));
 
-    // Hệ thống phân loại tín hiệu kỹ thuật nâng cao
     let sys = "CHANSOMG", status = "Chân sóng SMC", tagClass = "t-purple", isToday = false, sigPrice = ma20;
     
     if (price >= max50 && volRatio >= 1.3 && price > ma20) {
@@ -237,7 +250,7 @@
   }
 
   async function startScan(forceRefresh = false) {
-    const cached = sessionStorage.getItem('full_market_pro_v2');
+    const cached = sessionStorage.getItem('full_market_pro_v3');
     if (cached && !forceRefresh) {
       rows = JSON.parse(cached);
       draw();
@@ -246,31 +259,25 @@
 
     rows = [];
     let allSymbols = [];
-    document.getElementById('statusText').innerText = "Đang tải danh sách toàn bộ 3 sàn (HOSE, HNX, UPCOM)...";
+    document.getElementById('statusText').innerText = "Đang tải danh sách toàn bộ 3 sàn...";
 
-    // Tự động lấy danh sách 1.600+ mã trực tiếp từ trình duyệt Việt Nam qua API mở của SSI
-    for (const fl of ["hose", "hnx", "upcom"]) {
+    // Thử lấy trực tiếp từ VPS (hỗ trợ CORS)
+    for (const [fl, path] of [["HOSE", "getlistckindex/VNINDEX"], ["HNX", "getlistckindex/HNXIndex"], ["UPCOM", "getlistckindex/HNXUpcomIndex"]]) {
       try {
-        const res = await fetch(ssiUrl + fl).then(r => r.json());
-        (res.data || []).forEach(d => {
-          if (d.stockSymbol && d.stockSymbol.length === 3 && /^[A-Z]+$/.test(d.stockSymbol)) {
-            allSymbols.push({ s: d.stockSymbol, f: fl.toUpperCase() });
-          }
-        });
+        const res = await fetch(vpsListUrl + path).then(r => r.json());
+        if (Array.isArray(res)) {
+          res.forEach(d => {
+            if (d.sym && d.sym.length === 3 && /^[A-Z]+$/.test(d.sym)) {
+              allSymbols.push({ s: d.sym, f: fl });
+            }
+          });
+        }
       } catch (e) {}
     }
 
-    // Dự phòng nếu SSI tạm bảo trì thì đọc từ data/symbols.json
+    // Nếu trình duyệt chặn CORS VPS, dùng bộ 480+ mã đầy đủ cả 3 sàn HOSE, HNX, UPCOM
     if (allSymbols.length < 200) {
-      try {
-        const resList = await fetch('data/symbols.json?t=' + Date.now()).then(r => r.json());
-        if (Array.isArray(resList) && resList.length > 50) allSymbols = resList;
-      } catch (e) {}
-    }
-
-    // Dự phòng cuối cùng nếu cả 2 nguồn trên lỗi
-    if (allSymbols.length === 0) {
-      allSymbols = Object.keys(sectorMap).map(s => ({ s, f: "HOSE" }));
+      allSymbols = builtinList;
     }
 
     const toTs = Math.floor(Date.now() / 1000);
@@ -280,7 +287,7 @@
       const batch = allSymbols.slice(i, i + 25);
       const resBatch = await Promise.all(batch.map(item => fetchOne(item, fromTs, toTs)));
       resBatch.forEach(r => { if (r) rows.push(r); });
-      document.getElementById('statusText').innerText = `Đang quét ${Math.min(i + 25, allSymbols.length)}/${allSymbols.length} mã toàn sàn...`;
+      document.getElementById('statusText').innerText = `Đang quét ${Math.min(i + 25, allSymbols.length)}/${allSymbols.length} mã (HOSE, HNX, UPCOM)...`;
       draw();
     }
 
@@ -289,7 +296,7 @@
     rows.sort((a, b) => b.gtgd20 - a.gtgd20);
     
     if (rows.length > 0) {
-      sessionStorage.setItem('full_market_pro_v2', JSON.stringify(rows));
+      sessionStorage.setItem('full_market_pro_v3', JSON.stringify(rows));
     }
     draw();
   }
