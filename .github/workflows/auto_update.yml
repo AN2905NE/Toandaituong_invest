@@ -1,0 +1,26 @@
+name: Cap nhat du lieu co phieu
+
+on:
+  schedule:
+    - cron: '30 8 * * 1-5' # Tự chạy lúc 15h30 chiều từ Thứ 2 đến Thứ 6
+  workflow_dispatch: # Cho phép bạn bấm nút chạy thử ngay lập tức
+
+permissions:
+  contents: write # Cấp quyền cho robot được phép lưu file data/stocks.json
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: pip install -r requirements.txt
+      - run: python scripts/fetch_data.py
+      - run: |
+          git config user.name "Bot"
+          git config user.email "bot@github.com"
+          git add data/stocks.json
+          git commit -m "Cap nhat du lieu" || exit 0
+          git push
