@@ -1,0 +1,58 @@
+[
+  {
+    "ticker": "VCB",
+    "exchange": "HOSE",
+    "close": 92.5,
+    "pe": 14.2,
+    "pb": 2.8,
+    "roe": 20.5
+  },
+  {
+    "ticker": "FPT",
+    "exchange": "HOSE",
+    "close": 135.0,
+    "pe": 24.5,
+    "pb": 5.1,
+    "roe": 28.1
+  },
+  {
+    "ticker": "HPG",
+    "exchange": "HOSE",
+    "close": 27.8,
+    "pe": 13.8,
+    "pb": 1.6,
+    "roe": 11.4
+  },
+  {
+    "ticker": "MBB",
+    "exchange": "HOSE",
+    "close": 24.5,
+    "pe": 6.2,
+    "pb": 1.3,
+    "roe": 22.0
+  },
+  {
+    "ticker": "MWG",
+    "exchange": "HOSE",
+    "close": 61.2,
+    "pe": 18.4,
+    "pb": 3.2,
+    "roe": 15.8
+  },
+  {
+    "ticker": "PVS",
+    "exchange": "HNX",
+    "close": 38.2,
+    "pe": 16.5,
+    "pb": 1.4,
+    "roe": 8.9
+  },
+  {
+    "ticker": "IDC",
+    "exchange": "HNX",
+    "close": 56.0,
+    "pe": 9.8,
+    "pb": 2.5,
+    "roe": 26.4
+  }
+]
