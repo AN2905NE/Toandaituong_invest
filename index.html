@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Bộ Lọc Cổ Phiếu Cá Nhân</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f6f9; }
+        .filter-box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        input, select, button { padding: 8px; margin-right: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        button { background: #28a745; color: white; border: none; cursor: pointer; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: right; }
+        th { background: #007bff; color: white; text-align: center; }
+        td:first-child, td:nth-child(2) { text-align: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<h2>📊 Bộ Lọc Cổ Phiếu Tự Động</h2>
+
+<div class="filter-box">
+    Sàn: 
+    <select id="san">
+        <option value="ALL">Tất cả</option>
+        <option value="HOSE">HOSE</option>
+        <option value="HNX">HNX</option>
+        <option value="UPCOM">UPCOM</option>
+    </select>
+    P/E tối đa: <input type="number" id="maxPE" value="15" step="0.5">
+    ROE tối thiểu (%): <input type="number" id="minROE" value="15" step="1">
+    <button onclick="locCoPhieu()">Lọc Ngay</button>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>Mã CK</th>
+            <th>Sàn</th>
+            <th>Giá đóng cửa</th>
+            <th>P/E</th>
+            <th>P/B</th>
+            <th>ROE (%)</th>
+        </tr>
+    </thead>
+    <tbody id="bangKetQua"></tbody>
+</table>
+
+<script>
+    let danhSachGoc = [];
+
+    // Tải file dữ liệu JSON do Python tạo ra
+    fetch('data/stocks.json')
+        .then(res => res.json())
+        .then(data => {
+            danhSachGoc = data;
+            locCoPhieu(); // Lọc ngay khi mở trang
+        });
+
+    function locCoPhieu() {
+        const san = document.getElementById('san').value;
+        const maxPE = parseFloat(document.getElementById('maxPE').value) || 9999;
+        const minROE = parseFloat(document.getElementById('minROE').value) || -9999;
+
+        const ketQua = danhSachGoc.filter(cp => {
+            const dungSan = (san === 'ALL') || (cp.exchange === san);
+            const dungPE = cp.pe > 0 && cp.pe <= maxPE;
+            const dungROE = cp.roe >= minROE;
+            return dungSan && dungPE && dungROE;
+        });
+
+        const tbody = document.getElementById('bangKetQua');
+        tbody.innerHTML = ketQua.map(cp => `
+            <tr>
+                <td>${cp.ticker}</td>
+                <td>${cp.exchange}</td>
+                <td>${cp.close}</td>
+                <td>${cp.pe.toFixed(2)}</td>
+                <td>${cp.pb.toFixed(2)}</td>
+                <td>${cp.roe.toFixed(2)}%</td>
+            </tr>
+        `).join('');
+    }
+</script>
+
+</body>
+</html>
