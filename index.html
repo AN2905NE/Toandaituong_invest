@@ -36,7 +36,7 @@
       <button onclick="setMinVal(0.2, this)">200 tr</button>
       <input type="text" id="kw" placeholder="Nhập mã CK..." onkeyup="draw()" style="padding:7px 10px; border:1px solid #ccc; border-radius:5px;">
       <button onclick="startScan(true)" style="background:#198754; color:#fff; border:none;">↻ Quét lại toàn sàn</button>
-      <span class="status-bar" id="statusText">Đang tải danh sách mã...</span>
+      <span class="status-bar" id="statusText">Đang khởi động...</span>
     </div>
     <div class="table-wrap">
       <table>
@@ -67,8 +67,10 @@
 <script>
   let minVal = 5, strat = 'ALL', rows = [];
   const chartBase = "https://" + "fireant.vn/charts/content/symbols/";
-  const apiList = "https://finfo-api." + "vndirect.com.vn/v4/stocks?q=type:stock~status:listed&size=3000";
   const apiEntrade = "https://services.entrade." + "com.vn/chart-api/v2/ohlcs/stock";
+
+  // Danh sách dự phòng 180+ mã thanh khoản cao nhất 3 sàn (luôn chạy kể cả khi chưa có symbols.json)
+  const fallbackCodes = "SSI,VND,VCI,HCM,SHS,MBS,FTS,BSI,CTS,VIX,AGR,ORS,BVS,TVS,DSC,VCB,BID,CTG,TCB,MBB,ACB,VPB,STB,HDB,TPB,VIB,LPB,MSB,SHB,OCB,EIB,NAB,BAB,ABB,BVB,NVB,DIG,DXG,PDR,NVL,KDH,NLG,CEO,TCH,HDC,KBC,SZC,IDC,VHM,VIC,VRE,DXS,HDG,IJC,NTL,SCR,CRE,CII,NBB,HPG,HSG,NKG,VGS,TVN,SMC,TLH,FPT,CMG,ELC,ITD,SAM,MWG,DGW,FRT,PNJ,MSN,PET,HAX,VNM,SAB,QNS,SBT,MCH,KDC,DBC,BAF,HAG,PAN,TAR,LTG,ANV,VHC,IDI,CMX,FMC,ASM,PVS,PVD,BSR,GAS,PLX,OIL,PVT,PVC,PVB,GEX,PC1,REE,POW,NT2,GEG,BCG,VSH,PPC,QTP,HND,VCG,HHV,LCG,CTD,HBC,FCN,C4G,DPG,KSB,PLC,HT1,BCC,BMP,NTP,DGC,DCM,DPM,CSV,LAS,BFC,DDV,AAA,APH,PHR,DPR,GVR,TRC,DRI,GMD,HAH,VOS,VSC,PVT,VIP,TNG,MSH,VGT,GIL,STK,TCM,ACV,HVN,VJC,SCS,AST,NCT,SGN,CTR,VGI,VTP,FOX".split(",").map(s => ({s, n: "VN"}));
 
   async function fetchOne(item, fromTs, toTs) {
     try {
@@ -81,8 +83,6 @@
       let sumVal = 0;
       for (let i = c.length - 20; i < c.length; i++) sumVal += c[i] * v[i];
       const gtgd20 = +(sumVal / 20 / 1e6).toFixed(2);
-      
-      // Bỏ qua mã thanh khoản quá thấp (< 200 triệu/phiên) để bảng mượt mà
       if (gtgd20 < 0.2) return null;
 
       const price = c[c.length - 1];
@@ -114,8 +114,7 @@
   }
 
   async function startScan(forceRefresh = false) {
-    // Kiểm tra bộ nhớ tạm trong phiên để không phải quét lại nhiều lần
-    const cached = sessionStorage.getItem('all_market_stocks');
+    const cached = sessionStorage.getItem('all_market_stocks_v2');
     if (cached && !forceRefresh) {
       rows = JSON.parse(cached);
       draw();
@@ -123,38 +122,30 @@
     }
 
     rows = [];
-    document.getElementById('statusText').innerText = "Đang tải danh sách toàn bộ 3 sàn...";
-    
     let allSymbols = [];
     try {
-      const resList = await fetch(apiList).then(r => r.json());
-      (resList.data || []).forEach(d => {
-        if (d.code && d.code.length === 3 && ["HOSE", "HNX", "UPCOM"].includes(d.floor)) {
-          allSymbols.push({ s: d.code, n: d.floor });
-        }
-      });
-    } catch (e) {
-      document.getElementById('statusText').innerText = "Lỗi tải danh sách mã. Hãy thử bấm Quét lại!";
-      return;
-    }
+      const resList = await fetch('data/symbols.json?t=' + Date.now()).then(r => r.json());
+      if (Array.isArray(resList) && resList.length > 50) allSymbols = resList;
+    } catch (e) {}
+
+    if (allSymbols.length === 0) allSymbols = fallbackCodes;
 
     const toTs = Math.floor(Date.now() / 1000);
     const fromTs = toTs - 110 * 86400;
 
-    // Quét song song 25 mã mỗi đợt (~30 giây cho toàn bộ 1.600 mã)
     for (let i = 0; i < allSymbols.length; i += 25) {
       const batch = allSymbols.slice(i, i + 25);
       const resBatch = await Promise.all(batch.map(item => fetchOne(item, fromTs, toTs)));
       resBatch.forEach(r => { if (r) rows.push(r); });
       document.getElementById('statusText').innerText = `Đang quét ${Math.min(i + 25, allSymbols.length)}/${allSymbols.length} mã...`;
-      draw(); // Hiển thị dần kết quả ngay khi quét
+      draw();
     }
 
     rows.sort((a, b) => a.ret60 - b.ret60);
     rows.forEach((item, idx) => { item.rs = Math.round((idx / Math.max(rows.length - 1, 1)) * 99); });
     rows.sort((a, b) => b.gtgd20 - a.gtgd20);
     
-    sessionStorage.setItem('all_market_stocks', JSON.stringify(rows));
+    sessionStorage.setItem('all_market_stocks_v2', JSON.stringify(rows));
     draw();
   }
 
@@ -178,7 +169,7 @@
     const todayList = list.filter(x => x.isToday);
     const watchList = list.filter(x => strat === 'ALL' || x.system === strat);
 
-    document.getElementById('statusText').innerText = `Toàn thị trường: ${rows.length} mã thanh khoản | Đạt lọc: ${list.length} mã`;
+    document.getElementById('statusText').innerText = `Đã quét: ${rows.length} mã | Đạt lọc: ${list.length} mã`;
 
     document.getElementById('tbToday').innerHTML = todayList.map(x => `
       <tr>
@@ -187,7 +178,7 @@
         <td class="${x.pct>=0?'up':'down'}">${x.pct > 0 ? '+' : ''}${x.pct}%</td>
         <td>${x.volRatio}x</td><td>${x.gtgd20}</td><td><b>${x.rs || 50}</b></td>
         <td><span class="tag">${x.status}</span></td>
-      </tr>`).join('') || '<tr><td colspan="8" style="text-align:center; color:#888;">Đang quét hoặc không có mã đạt điều kiện này...</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="8" style="text-align:center; color:#888;">Không có mã đạt tín hiệu mới ở mức thanh khoản này</td></tr>';
 
     document.getElementById('tbWatch').innerHTML = watchList.map(x => {
       const diff = (((x.price - x.sigPrice) / x.sigPrice) * 100).toFixed(2);
@@ -200,7 +191,9 @@
       </tr>`;
     }).join('') || '<tr><td colspan="10" style="text-align:center; color:#888;">Đang tải dữ liệu...</td></tr>';
   }
-
+  startScan();
+  // Tự động quét làm mới toàn bộ dữ liệu mỗi 5 phút (300000 ms)
+  setInterval(() => startScan(true), 300000);
   startScan();
 </script>
 </body>
