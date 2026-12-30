@@ -1,68 +1,106 @@
-import json
-import os
-import requests
+import json, os, time, requests
+from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
 
 os.makedirs('data', exist_ok=True)
+headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 
-danh_sach_sach = []
-
-# Thử gọi API công khai từ VNDirect (cho phép truy cập quốc tế)
-url = "https://vndirect.com.vn"
-params = {
-    "filter": "ratioCode:PRICE_TO_EARNINGS,PRICE_TO_BOOK,ROAE_TR_AVG5Q",
-    "where": "reportDate:gte:2024-01-01",
-    "size": 3000
-}
-headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-}
-
+# Bước 1: Tự động lấy danh sách TẤT CẢ mã cổ phiếu đang niêm yết (HOSE, HNX, UPCOM)
+all_symbols = []
 try:
-    response = requests.get(url, params=params, headers=headers, timeout=15)
-    if response.status_code == 200:
-        raw_data = response.json().get("data", [])
-        stocks_map = {}
-        
-        for item in raw_data:
-            code = item.get("code")
-            if not code or len(code) != 3:
-                continue
-            if code not in stocks_map:
-                stocks_map[code] = {
-                    "ticker": code,
-                    "exchange": "HOSE",
-                    "close": 0,
-                    "pe": 0,
-                    "pb": 0,
-                    "roe": 0
-                }
-            ratio = item.get("ratioCode")
-            val = item.get("value", 0) or 0
-            if ratio == "PRICE_TO_EARNINGS":
-                stocks_map[code]["pe"] = round(val, 2)
-            elif ratio == "PRICE_TO_BOOK":
-                stocks_map[code]["pb"] = round(val, 2)
-            elif ratio == "ROAE_TR_AVG5Q":
-                stocks_map[code]["roe"] = round(val * 100, 2)
-                
-        danh_sach_sach = list(stocks_map.values())
+    list_url = "https://vndirect.com.vn"
+    res_list = requests.get(list_url, headers=headers, timeout=15).json()
+    for item in res_list.get("data", []):
+        code = item.get("code", "")
+        floor = item.get("floor", "")
+        # Chỉ lấy mã cổ phiếu chuẩn 3 ký tự trên 3 sàn chính
+        if len(code) == 3 and floor in ["HOSE", "HNX", "UPCOM"]:
+            all_symbols.append((code, floor))
 except Exception as e:
-    print("Loi ket noi API:", e)
+    print("Lỗi lấy danh sách mã:", e)
 
-# Nếu API bị chặn từ IP nước ngoài của GitHub, dùng bộ dữ liệu mẫu để web luôn chạy mượt
-if not danh_sach_sach:
-    print("Su dung du lieu du phong...")
-    danh_sach_sach = [
-        {"ticker": "VCB", "exchange": "HOSE", "close": 92.5, "pe": 14.2, "pb": 2.8, "roe": 20.5},
-        {"ticker": "FPT", "exchange": "HOSE", "close": 135.0, "pe": 24.5, "pb": 5.1, "roe": 28.1},
-        {"ticker": "HPG", "exchange": "HOSE", "close": 27.8, "pe": 13.8, "pb": 1.6, "roe": 11.4},
-        {"ticker": "MBB", "exchange": "HOSE", "close": 24.5, "pe": 6.2, "pb": 1.3, "roe": 22.0},
-        {"ticker": "MWG", "exchange": "HOSE", "close": 61.2, "pe": 18.4, "pb": 3.2, "roe": 15.8},
-        {"ticker": "PVS", "exchange": "HNX", "close": 38.2, "pe": 16.5, "pb": 1.4, "roe": 8.9},
-        {"ticker": "IDC", "exchange": "HNX", "close": 56.0, "pe": 9.8, "pb": 2.5, "roe": 26.4}
-    ]
+print(f"Tìm thấy tổng cộng {len(all_symbols)} mã trên toàn thị trường. Bắt đầu quét...")
+
+end_ts = int(time.time())
+start_ts = int((datetime.now() - timedelta(days=110)).timestamp())
+
+# Hàm quét dữ liệu kỹ thuật cho từng mã
+def scan_stock(sym_info):
+    sym, floor = sym_info
+    try:
+        url = f"https://vndirect.com.vn{sym}&from={start_ts}&to={end_ts}"
+        res = requests.get(url, headers=headers, timeout=8).json()
+        closes = res.get("c", [])
+        vols = res.get("v", [])
+        times = res.get("t", [])
+        
+        if len(closes) < 25:
+            return None
+
+        price = closes[-1]
+        prev_price = closes[-2]
+        pct = round(((price - prev_price) / prev_price) * 100, 2) if prev_price > 0 else 0
+        
+        # Tính GTGD TB 20 phiên (tỷ đồng) và đột biến Vol/TB20
+        avg_vol20 = sum(vols[-20:]) / 20
+        vol_ratio = round(vols[-1] / avg_vol20, 2) if avg_vol20 > 0 else 0
+        gtgd20 = round(sum(closes[i] * vols[i] for i in range(-20, 0)) / 20 / 1e6, 2)
+        
+        # Bỏ qua các mã thanh khoản quá thấp (< 0.1 tỷ/phiên) để file nhẹ và load web nhanh
+        if gtgd20 < 0.1:
+            return None
+
+        # Tính hiệu suất 60 phiên để xếp hạng RS
+        ret_60 = ((price - closes[0]) / closes[0]) * 100 if closes[0] > 0 else 0
+        ma20 = sum(closes[-20:]) / 20
+        
+        # Phân loại hệ thống tín hiệu kỹ thuật
+        if vol_ratio >= 1.5 and price > ma20 and pct > 1.5:
+            sys_code, status, is_today = "XANHHONG", "Mới Xanh", True
+        elif price < ma20 * 0.92 and vol_ratio >= 1.3 and pct > 0:
+            sys_code, status, is_today = "BATDAY", "Bắt đáy", True
+        elif price > ma20 and ret_60 > 15:
+            sys_code, status, is_today = "TREND", "Đang Trend", False
+        else:
+            sys_code, status, is_today = "CHANSOMG", "Theo dõi SMC", False
+
+        sig_date = datetime.fromtimestamp(times[-1]).strftime("%d/%m")
+        return {
+            "ticker": sym,
+            "sector": floor, # Hiển thị sàn HOSE / HNX / UPCOM
+            "price": price,
+            "pct": pct,
+            "volRatio": vol_ratio,
+            "gtgd20": gtgd20,
+            "ret60": ret_60,
+            "system": sys_code,
+            "status": status,
+            "sigDate": sig_date,
+            "tPlus": 0 if is_today else 3,
+            "sigPrice": prev_price if is_today else round(ma20, 2),
+            "isToday": is_today
+        }
+    except Exception:
+        return None
+
+# Bước 2: Chạy song song 15 luồng cùng lúc để quét xong 1.600 mã trong ~40 giây
+results = []
+with ThreadPoolExecutor(max_workers=15) as executor:
+    for item in executor.map(scan_stock, all_symbols):
+        if item is not None:
+            results.append(item)
+
+# Bước 3: Xếp hạng sức mạnh giá RS (0 đến 99) trên toàn bộ cổ phiếu lọc được
+results.sort(key=lambda x: x["ret60"])
+total = len(results)
+for idx, item in enumerate(results):
+    item["rs"] = int((idx / max(total - 1, 1)) * 99) if total > 1 else 50
+    del item["ret60"] # Xóa biến phụ cho nhẹ file JSON
+
+# Sắp xếp mặc định theo thanh khoản từ cao xuống thấp
+results.sort(key=lambda x: x["gtgd20"], reverse=True)
 
 with open('data/stocks.json', 'w', encoding='utf-8') as f:
-    json.dump(danh_sach_sach, f, ensure_ascii=False, indent=2)
+    json.dump(results, f, ensure_ascii=False)
 
-print(f"Hoan thanh! Da luu {len(danh_sach_sach)} ma co phieu.")
+print(f"Hoàn thành! Đã quét và lưu dữ liệu của {len(results)} mã cổ phiếu đạt chuẩn thanh khoản.")
