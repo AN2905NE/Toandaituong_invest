@@ -3,36 +3,35 @@ from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 
 os.makedirs('data', exist_ok=True)
-headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Accept": "application/json"
+}
 
-# Ghép chuỗi đường dẫn API đầy đủ của VNDirect
-host_finfo = "finfo-api." + "vndirect.com.vn"
-host_dchart = "dchart-api." + "vndirect.com.vn"
-
-# 1. Lấy danh sách TẤT CẢ mã cổ phiếu đang niêm yết trên HOSE, HNX, UPCOM
+# Bước 1: Lấy danh sách toàn bộ mã cổ phiếu trên 3 sàn từ nguồn mở SSI
 all_symbols = []
 try:
-    list_url = f"https://{host_finfo}/v4/stocks?q=type:stock~status:listed&size=2000"
-    res_list = requests.get(list_url, headers=headers, timeout=15).json()
-    for item in res_list.get("data", []):
-        code = item.get("code", "")
-        floor = item.get("floor", "")
-        if len(code) == 3 and floor in ["HOSE", "HNX", "UPCOM"]:
-            all_symbols.append((code, floor))
+    url_list = "https://iboard-query." + "ssi.com.vn/stock/exchange/hose"
+    for floor in ["hose", "hnx", "upcom"]:
+        res = requests.get(f"https://ssi.com.vn{floor}", headers=headers, timeout=15).json()
+        for item in res.get("data", []):
+            code = item.get("stockSymbol", "")
+            if len(code) == 3 and code.isalpha():
+                all_symbols.append((code, floor.upper()))
 except Exception as e:
-    print("Lỗi lấy danh sách mã:", e)
+    print("Lỗi lấy danh sách SSI:", e)
 
-print(f"Tìm thấy {len(all_symbols)} mã. Đang quét dữ liệu...")
+print(f"Tìm thấy {len(all_symbols)} mã. Bắt đầu quét...")
 
 end_ts = int(time.time())
 start_ts = int((datetime.now() - timedelta(days=110)).timestamp())
 
-# 2. Hàm quét lịch sử giá D1 và tính toán chỉ báo kỹ thuật
+# Bước 2: Quét dữ liệu lịch sử giá D1 từ nguồn mở Entrade/DNSE (không chặn IP nước ngoài)
 def scan_stock(sym_info):
     sym, floor = sym_info
     try:
-        url = f"https://{host_dchart}/dchart/history?resolution=D&symbol={sym}&from={start_ts}&to={end_ts}"
-        res = requests.get(url, headers=headers, timeout=8).json()
+        url = f"https://services.entrade." + f"com.vn/chart-api/v2/ohlcs/stock?from={start_ts}&to={end_ts}&symbol={sym}&resolution=1D"
+        res = requests.get(url, headers=headers, timeout=10).json()
         closes = res.get("c", [])
         vols = res.get("v", [])
         times = res.get("t", [])
@@ -47,10 +46,10 @@ def scan_stock(sym_info):
         # Tính GTGD TB 20 phiên (tỷ đồng) và đột biến Vol/TB20
         avg_vol20 = sum(vols[-20:]) / 20
         vol_ratio = round(vols[-1] / avg_vol20, 2) if avg_vol20 > 0 else 0
+        # Giá trên Entrade tính theo nghìn đồng (VD: 25.5), nhân khối lượng rồi chia 1e6 ra tỷ đồng
         gtgd20 = round(sum(closes[i] * vols[i] for i in range(-20, 0)) / 20 / 1e6, 2)
         
-        # Lọc bỏ mã thanh khoản dưới 0.1 tỷ/phiên để file nhẹ và tải nhanh
-        if gtgd20 < 0.1:
+        if gtgd20 < 0.2:
             return None
 
         ret_60 = ((price - closes[0]) / closes[0]) * 100 if closes[0] > 0 else 0
@@ -70,7 +69,7 @@ def scan_stock(sym_info):
         return {
             "ticker": sym,
             "sector": floor,
-            "price": price,
+            "price": round(price, 2),
             "pct": pct,
             "volRatio": vol_ratio,
             "gtgd20": gtgd20,
@@ -79,7 +78,7 @@ def scan_stock(sym_info):
             "status": status,
             "sigDate": sig_date,
             "tPlus": 0 if is_today else 3,
-            "sigPrice": prev_price if is_today else round(ma20, 2),
+            "sigPrice": round(prev_price if is_today else ma20, 2),
             "isToday": is_today
         }
     except Exception:
@@ -91,7 +90,7 @@ with ThreadPoolExecutor(max_workers=15) as executor:
         if item is not None:
             results.append(item)
 
-# 3. Xếp hạng RS (0-99) và sắp xếp theo thanh khoản giảm dần
+# Bước 3: Xếp hạng RS (0-99) và sắp xếp thanh khoản
 results.sort(key=lambda x: x["ret60"])
 total = len(results)
 for idx, item in enumerate(results):
