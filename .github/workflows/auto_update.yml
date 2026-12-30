@@ -2,11 +2,11 @@ name: Cap nhat du lieu co phieu
 
 on:
   schedule:
-    - cron: '30 8 * * 1-5' # Tự chạy lúc 15h30 chiều từ Thứ 2 đến Thứ 6
-  workflow_dispatch: # Cho phép bạn bấm nút chạy thử ngay lập tức
+    - cron: '30 8 * * 1-5'
+  workflow_dispatch:
 
 permissions:
-  contents: write # Cấp quyền cho robot được phép lưu file data/stocks.json
+  contents: write
 
 jobs:
   update:
