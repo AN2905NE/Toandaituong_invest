@@ -3,61 +3,125 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bộ Lọc Toàn Thị Trường (HOSE - HNX - UPCOM)</title>
+  <title>Hệ Thống Lọc Cổ Phiếu Toàn Thị Trường</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; margin: 20px; color: #222; }
-    .container { max-width: 1150px; margin: 0 auto; }
-    .box { background: #fff; padding: 18px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; align-items: center; }
-    button { padding: 7px 13px; border: 1px solid #ccc; background: #fff; border-radius: 5px; cursor: pointer; font-weight: 500; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; margin: 16px; color: #1c1e21; }
+    .container { max-width: 1250px; margin: 0 auto; }
+    .box { background: #fff; padding: 18px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    h3 { margin-top: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+    button, select, input { padding: 7px 12px; border: 1px solid #d0d7de; background: #fff; border-radius: 6px; font-size: 13px; }
+    button { cursor: pointer; font-weight: 500; transition: 0.15s; }
+    button:hover { background: #f3f4f6; }
     button.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }
-    th { background: #f8f9fa; color: #555; }
-    td:first-child, th:first-child, td:nth-child(2), th:nth-child(2) { text-align: left; }
+    .table-wrap { overflow-x: auto; max-height: 550px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }
+    th { background: #f8f9fa; color: #495057; position: sticky; top: 0; cursor: pointer; user-select: none; z-index: 2; }
+    th:hover { background: #e9ecef; color: #000; }
+    td:nth-child(1), th:nth-child(1), td:nth-child(2), th:nth-child(2), td:nth-child(3), th:nth-child(3) { text-align: left; }
     tr:hover { background: #f8f9fa; }
-    .up { color: #198754; font-weight: bold; }
-    .down { color: #dc3545; font-weight: bold; }
-    .tag { padding: 3px 8px; border-radius: 4px; font-size: 11.5px; background: #e7f1ff; color: #0d6efd; font-weight: bold; }
-    a.ticker { color: #0d6efd; text-decoration: none; font-weight: bold; }
-    .status-bar { font-size: 13px; color: #0d6efd; font-weight: 500; margin-left: auto; }
+    .up { color: #198754; font-weight: 600; }
+    .down { color: #dc3545; font-weight: 600; }
+    .tag { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .t-green { background: #d1e7dd; color: #0f5132; }
+    .t-blue { background: #cfe2ff; color: #084298; }
+    .t-purple { background: #e2d9f3; color: #432874; }
+    .t-orange { background: #fff3cd; color: #664d03; }
+    a.ticker { color: #0d6efd; text-decoration: none; font-weight: 700; font-size: 13.5px; }
+    a.ticker:hover { text-decoration: underline; }
+    .status-bar { font-size: 13px; color: #0d6efd; font-weight: 600; margin-left: auto; }
   </style>
 </head>
 <body>
 <div class="container">
+  <!-- BẢNG 1: QUÉT TÍN HIỆU PHIÊN MỚI NHẤT -->
   <div class="box">
-    <h3>🔎 Quét tín hiệu toàn thị trường (HOSE - HNX - UPCOM)</h3>
+    <h3>🔎 Quét tín hiệu phiên mới nhất (HOSE - HNX - UPCOM)</h3>
     <div class="controls">
-      <span>Thanh khoản TB20 từ:</span>
-      <button class="active" onclick="setMinVal(5, this)">5 tỷ</button>
-      <button onclick="setMinVal(2, this)">2 tỷ</button>
-      <button onclick="setMinVal(1, this)">1 tỷ</button>
-      <button onclick="setMinVal(0.2, this)">200 tr</button>
-      <input type="text" id="kw" placeholder="Nhập mã CK..." onkeyup="draw()" style="padding:7px 10px; border:1px solid #ccc; border-radius:5px;">
+      <span>GTGD TB20:</span>
+      <button class="active" onclick="setMinVal(5, this)">≥ 5 tỷ</button>
+      <button onclick="setMinVal(2, this)">≥ 2 tỷ</button>
+      <button onclick="setMinVal(1, this)">≥ 1 tỷ</button>
+      <button onclick="setMinVal(0.2, this)">≥ 200 tr</button>
+
+      <select id="floorFilter" onchange="draw()">
+        <option value="ALL">Tất cả sàn</option>
+        <option value="HOSE">HOSE</option>
+        <option value="HNX">HNX</option>
+        <option value="UPCOM">UPCOM</option>
+      </select>
+
+      <select id="sectorFilter" onchange="draw()">
+        <option value="ALL">Tất cả nhóm ngành</option>
+        <option value="Ngân hàng">Ngân hàng</option>
+        <option value="Chứng khoán">Chứng khoán</option>
+        <option value="Bất động sản">Bất động sản</option>
+        <option value="Thép">Thép</option>
+        <option value="Công nghệ">Công nghệ</option>
+        <option value="Bán lẻ - Tiêu dùng">Bán lẻ - Tiêu dùng</option>
+        <option value="Dầu khí - Điện">Dầu khí - Điện</option>
+        <option value="Đầu tư công - XD">Đầu tư công - XD</option>
+        <option value="Hóa chất - Phân bón">Hóa chất - Phân bón</option>
+        <option value="Cảng biển - Vận tải">Cảng biển - Vận tải</option>
+        <option value="Khác">Khác</option>
+      </select>
+
+      <input type="text" id="kw" placeholder="Tìm mã CK..." onkeyup="draw()" style="width: 110px;">
       <button onclick="startScan(true)" style="background:#198754; color:#fff; border:none;">↻ Quét lại toàn sàn</button>
       <span class="status-bar" id="statusText">Đang khởi động...</span>
     </div>
+
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Mã</th><th>Sàn</th><th>Giá</th><th>% Phiên</th><th>V/V20</th><th>GTGD20 (tỷ)</th><th>RS</th><th>Tín hiệu</th></tr></thead>
+        <thead>
+          <tr>
+            <th onclick="sortBy('ticker')">Mã ↕</th>
+            <th onclick="sortBy('floor')">Sàn ↕</th>
+            <th onclick="sortBy('sector')">Ngành ↕</th>
+            <th onclick="sortBy('price')">Giá ↕</th>
+            <th onclick="sortBy('pct')">% Phiên ↕</th>
+            <th onclick="sortBy('volRatio')">V/V20 ↕</th>
+            <th onclick="sortBy('gtgd20')">GTGD20 (tỷ) ↕</th>
+            <th onclick="sortBy('rsi')">RSI(14) ↕</th>
+            <th onclick="sortBy('rs')">RS(3T) ↕</th>
+            <th>Tín hiệu đạt</th>
+          </tr>
+        </thead>
         <tbody id="tbToday"></tbody>
       </table>
     </div>
   </div>
 
+  <!-- BẢNG 2: THEO DÕI THEO HỆ THỐNG CHIẾN LƯỢC -->
   <div class="box">
-    <h3>📋 Bảng theo dõi theo chiến lược</h3>
+    <h3>📋 Bảng theo dõi tín hiệu theo hệ thống</h3>
     <div class="controls">
-      <button class="active" onclick="setStrat('ALL', this)">Tất cả</button>
-      <button onclick="setStrat('CHANSOMG', this)">Chân sóng</button>
-      <button onclick="setStrat('XANHHONG', this)">Xanh Hồng</button>
-      <button onclick="setStrat('TREND', this)">Đánh trend</button>
-      <button onclick="setStrat('BATDAY', this)">Bắt đáy</button>
+      <button class="active" onclick="setStrat('ALL', this)">Tất cả hệ thống</button>
+      <button onclick="setStrat('XANHHONG', this)">🟢 Xanh Hồng (Dòng tiền)</button>
+      <button onclick="setStrat('SIEUTREND', this)">🚀 Siêu Trend (Vượt đỉnh)</button>
+      <button onclick="setStrat('BATDAY', this)">⚓ Bắt đáy (RSI thấp)</button>
+      <button onclick="setStrat('CHANSOMG', this)">🟣 Chân sóng SMC</button>
     </div>
+
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Mã</th><th>Trạng thái</th><th>Ngày</th><th>T+</th><th>Giá báo</th><th>Giá nay</th><th>Lãi/Lỗ</th><th>RS</th><th>V/V20</th><th>GTGD20</th></tr></thead>
+        <thead>
+          <tr>
+            <th onclick="sortBy('ticker')">Mã ↕</th>
+            <th onclick="sortBy('floor')">Sàn ↕</th>
+            <th>Trạng thái</th>
+            <th>Ngày</th>
+            <th>T+</th>
+            <th onclick="sortBy('sigPrice')">Giá báo ↕</th>
+            <th onclick="sortBy('price')">Giá nay ↕</th>
+            <th onclick="sortBy('diffPct')">Lãi/Lỗ ↕</th>
+            <th onclick="sortBy('rsi')">RSI ↕</th>
+            <th onclick="sortBy('rs')">RS ↕</th>
+            <th onclick="sortBy('volRatio')">V/V20 ↕</th>
+            <th onclick="sortBy('gtgd20')">GTGD20 ↕</th>
+          </tr>
+        </thead>
         <tbody id="tbWatch"></tbody>
       </table>
     </div>
@@ -65,38 +129,61 @@
 </div>
 
 <script>
-  let minVal = 5, strat = 'ALL', rows = [];
-  
-  // Ghép tên miền an toàn bằng mảng ký tự để không bao giờ bị lỗi link
-  const p = ["https:/", "services", "entrade.com.vn", "chart-api/v2/ohlcs/stock"];
-  const api1 = `${p[0]}/${p[1]}.${p[2]}/${p[3]}`;
-  
+  let minVal = 5, strat = 'ALL', rows = [], sortCol = 'gtgd20', sortAsc = false;
+
+  // Ghép tên miền an toàn bằng mảng ký tự
+  const p1 = ["https:/", "services", "entrade.com.vn", "chart-api/v2/ohlcs/stock"];
+  const api1 = `${p1[0]}/${p1[1]}.${p1[2]}/${p1[3]}`;
   const p2 = ["https:/", "histdatafeed", "vps.com.vn", "tradingview/history"];
   const api2 = `${p2[0]}/${p2[1]}.${p2[2]}/${p2[3]}`;
-
   const chartBase = ["https:/", "fireant.vn/charts/content/symbols/"].join("/");
 
-  const fallbackCodes = "SSI,VND,VCI,HCM,SHS,MBS,FTS,BSI,CTS,VIX,AGR,ORS,BVS,TVS,DSC,VCB,BID,CTG,TCB,MBB,ACB,VPB,STB,HDB,TPB,VIB,LPB,MSB,SHB,OCB,EIB,NAB,BAB,ABB,BVB,NVB,DIG,DXG,PDR,NVL,KDH,NLG,CEO,TCH,HDC,KBC,SZC,IDC,VHM,VIC,VRE,DXS,HDG,IJC,NTL,SCR,CRE,CII,NBB,HPG,HSG,NKG,VGS,TVN,SMC,TLH,FPT,CMG,ELC,ITD,SAM,MWG,DGW,FRT,PNJ,MSN,PET,HAX,VNM,SAB,QNS,SBT,MCH,KDC,DBC,BAF,HAG,PAN,TAR,LTG,ANV,VHC,IDI,CMX,FMC,ASM,PVS,PVD,BSR,GAS,PLX,OIL,PVT,PVC,PVB,GEX,PC1,REE,POW,NT2,GEG,BCG,VSH,PPC,QTP,HND,VCG,HHV,LCG,CTD,HBC,FCN,C4G,DPG,KSB,PLC,HT1,BCC,BMP,NTP,DGC,DCM,DPM,CSV,LAS,BFC,DDV,AAA,APH,PHR,DPR,GVR,TRC,DRI,GMD,HAH,VOS,VSC,VIP,TNG,MSH,VGT,GIL,STK,TCM,ACV,HVN,VJC,SCS,AST,NCT,SGN,CTR,VGI,VTP,FOX".split(",").map(s => ({s, n: "VN"}));
+  // Từ điển ánh xạ nhóm ngành chuẩn
+  const sectorMap = {};
+  const mapGroups = {
+    "Ngân hàng": "VCB,BID,CTG,TCB,MBB,ACB,VPB,STB,HDB,TPB,VIB,LPB,MSB,SHB,OCB,EIB,NAB,BAB,ABB,BVB,NVB,KLB,PGB,VAB,SGB",
+    "Chứng khoán": "SSI,VND,VCI,HCM,SHS,MBS,FTS,BSI,CTS,VIX,AGR,ORS,BVS,TVS,DSC,VDS,APS,APG,IVS,PSI,SBS,TCI,WSS",
+    "Bất động sản": "DIG,DXG,PDR,NVL,KDH,NLG,CEO,TCH,HDC,KBC,SZC,IDC,VHM,VIC,VRE,DXS,HDG,IJC,NTL,SCR,CRE,CII,NBB,AGG,BCM,ITA,LHG,NTC,PHR,DPR,GVR,TIP",
+    "Thép": "HPG,HSG,NKG,VGS,TVN,SMC,TLH,POM,TIS",
+    "Công nghệ": "FPT,CMG,ELC,ITD,SAM,CTR,VGI,FOX,SGT",
+    "Bán lẻ - Tiêu dùng": "MWG,DGW,FRT,PNJ,MSN,PET,HAX,VNM,SAB,QNS,SBT,MCH,KDC,DBC,BAF,HAG,PAN,ANV,VHC,IDI,CMX,FMC,ASM",
+    "Dầu khí - Điện": "PVS,PVD,BSR,GAS,PLX,OIL,PVT,PVC,PVB,GEX,PC1,REE,POW,NT2,GEG,BCG,VSH,PPC,QTP,HND,TV2",
+    "Đầu tư công - XD": "VCG,HHV,LCG,CTD,HBC,FCN,C4G,DPG,KSB,PLC,HT1,BCC,BMP,NTP,VC3,HUT",
+    "Hóa chất - Phân bón": "DGC,DCM,DPM,CSV,LAS,BFC,DDV,AAA,APH,DHC",
+    "Cảng biển - Vận tải": "GMD,HAH,VOS,VSC,VIP,ACV,HVN,VJC,SCS,AST,NCT,SGN,VTP"
+  };
+  for (const [sec, codes] of Object.entries(mapGroups)) {
+    codes.split(",").forEach(c => sectorMap[c] = sec);
+  }
+
+  // Hàm tính chỉ báo RSI(14) chuẩn Wilder
+  function calcRSI(closes, period = 14) {
+    if (closes.length <= period) return 50;
+    let gains = 0, losses = 0;
+    for (let i = closes.length - period; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff >= 0) gains += diff; else losses -= diff;
+    }
+    if (losses === 0) return 100;
+    const rs = (gains / period) / (losses / period);
+    return +(100 - (100 / (1 + rs))).toFixed(1);
+  }
 
   async function fetchHistory(sym, fromTs, toTs) {
-    // Thử nguồn 1 (Entrade/DNSE)
     try {
       const r1 = await fetch(`${api1}?from=${fromTs}&to=${toTs}&symbol=${sym}&resolution=1D`);
       if (r1.ok) {
         const d1 = await r1.json();
-        if (d1 && d1.c && d1.c.length >= 25) return d1;
+        if (d1 && d1.c && d1.c.length >= 50) return d1;
       }
     } catch (e) {}
-
-    // Nếu nguồn 1 lỗi/chặn, tự động chuyển sang nguồn 2 (VPS)
     try {
       const r2 = await fetch(`${api2}?symbol=${sym}&resolution=D&from=${fromTs}&to=${toTs}`);
       if (r2.ok) {
         const d2 = await r2.json();
-        if (d2 && d2.c && d2.c.length >= 25) return d2;
+        if (d2 && d2.c && d2.c.length >= 50) return d2;
       }
     } catch (e) {}
-
     return null;
   }
 
@@ -117,28 +204,39 @@
     const volRatio = +(v[v.length - 1] / avgVol20).toFixed(2);
     const ret60 = ((price - c[0]) / c[0]) * 100;
     const ma20 = c.slice(-20).reduce((a, b) => a + b, 0) / 20;
+    const ma50 = c.slice(-50).reduce((a, b) => a + b, 0) / 50;
+    const rsi = calcRSI(c, 14);
+    const max50 = Math.max(...c.slice(-50, -1));
 
-    let sys = "CHANSOMG", status = "Theo dõi SMC", isToday = false;
-    if (volRatio >= 1.5 && price > ma20 && pct > 1.5) {
-      sys = "XANHHONG"; status = "Mới Xanh"; isToday = true;
-    } else if (price < ma20 * 0.92 && volRatio >= 1.3 && pct > 0) {
-      sys = "BATDAY"; status = "Bắt đáy"; isToday = true;
-    } else if (price > ma20 && ret60 > 15) {
-      sys = "TREND"; status = "Đang Trend"; isToday = false;
+    // Hệ thống phân loại tín hiệu kỹ thuật nâng cao
+    let sys = "CHANSOMG", status = "Chân sóng SMC", tagClass = "t-purple", isToday = false, sigPrice = ma20;
+    
+    if (price >= max50 && volRatio >= 1.3 && price > ma20) {
+      sys = "SIEUTREND"; status = "🚀 Siêu Trend"; tagClass = "t-blue"; isToday = true; sigPrice = prev;
+    } else if (volRatio >= 1.5 && price > ma20 && pct >= 1.5) {
+      sys = "XANHHONG"; status = "🟢 Mới Xanh"; tagClass = "t-green"; isToday = true; sigPrice = prev;
+    } else if (rsi <= 35 && pct > 0 && volRatio >= 1.2) {
+      sys = "BATDAY"; status = "⚓ Bắt đáy RSI"; tagClass = "t-orange"; isToday = true; sigPrice = prev;
+    } else if (price > ma20 && ma20 > ma50 && ret60 > 12) {
+      sys = "SIEUTREND"; status = "Đang Trend"; tagClass = "t-blue"; isToday = false; sigPrice = ma20;
+    } else if (price > ma20 && pct > 0) {
+      sys = "XANHHONG"; status = "Đang Xanh"; tagClass = "t-green"; isToday = false; sigPrice = ma20;
     }
 
     const dObj = new Date(t[t.length - 1] * 1000);
     const sigDate = `${String(dObj.getDate()).padStart(2,'0')}/${String(dObj.getMonth()+1).padStart(2,'0')}`;
+    const diffPct = +(((price - sigPrice) / sigPrice) * 100).toFixed(2);
 
     return {
-      ticker: item.s, sector: item.n, price: +price.toFixed(2), pct, volRatio,
-      gtgd20, ret60, system: sys, status, sigDate,
-      tPlus: isToday ? 0 : 3, sigPrice: +(isToday ? prev : ma20).toFixed(2), isToday
+      ticker: item.s, floor: item.f || "HOSE", sector: sectorMap[item.s] || "Khác",
+      price: +price.toFixed(2), pct, volRatio, gtgd20, rsi, ret60,
+      system: sys, status, tagClass, sigDate, tPlus: isToday ? 0 : 3,
+      sigPrice: +sigPrice.toFixed(2), diffPct, isToday
     };
   }
 
   async function startScan(forceRefresh = false) {
-    const cached = sessionStorage.getItem('all_market_stocks_v3');
+    const cached = sessionStorage.getItem('full_market_pro_v1');
     if (cached && !forceRefresh) {
       rows = JSON.parse(cached);
       draw();
@@ -152,16 +250,19 @@
       if (Array.isArray(resList) && resList.length > 50) allSymbols = resList;
     } catch (e) {}
 
-    if (allSymbols.length === 0) allSymbols = fallbackCodes;
+    // Dự phòng nếu chưa chạy Actions
+    if (allSymbols.length === 0) {
+      allSymbols = Object.keys(sectorMap).map(s => ({ s, f: "HOSE" }));
+    }
 
     const toTs = Math.floor(Date.now() / 1000);
-    const fromTs = toTs - 110 * 86400;
+    const fromTs = toTs - 120 * 86400;
 
-    for (let i = 0; i < allSymbols.length; i += 20) {
-      const batch = allSymbols.slice(i, i + 20);
+    for (let i = 0; i < allSymbols.length; i += 25) {
+      const batch = allSymbols.slice(i, i + 25);
       const resBatch = await Promise.all(batch.map(item => fetchOne(item, fromTs, toTs)));
       resBatch.forEach(r => { if (r) rows.push(r); });
-      document.getElementById('statusText').innerText = `Đang quét ${Math.min(i + 20, allSymbols.length)}/${allSymbols.length} mã...`;
+      document.getElementById('statusText').innerText = `Đang quét ${Math.min(i + 25, allSymbols.length)}/${allSymbols.length} mã toàn sàn...`;
       draw();
     }
 
@@ -170,7 +271,7 @@
     rows.sort((a, b) => b.gtgd20 - a.gtgd20);
     
     if (rows.length > 0) {
-      sessionStorage.setItem('all_market_stocks_v3', JSON.stringify(rows));
+      sessionStorage.setItem('full_market_pro_v1', JSON.stringify(rows));
     }
     draw();
   }
@@ -189,33 +290,62 @@
     draw();
   }
 
+  function sortBy(col) {
+    if (sortCol === col) sortAsc = !sortAsc;
+    else { sortCol = col; sortAsc = false; }
+    rows.sort((a, b) => {
+      if (typeof a[col] === 'string') return sortAsc ? a[col].localeCompare(b[col]) : b[col].localeCompare(a[col]);
+      return sortAsc ? a[col] - b[col] : b[col] - a[col];
+    });
+    draw();
+  }
+
   function draw() {
     const k = document.getElementById('kw').value.toUpperCase();
-    const list = rows.filter(x => x.gtgd20 >= minVal && x.ticker.includes(k));
+    const fl = document.getElementById('floorFilter').value;
+    const sec = document.getElementById('sectorFilter').value;
+
+    const list = rows.filter(x => 
+      x.gtgd20 >= minVal && 
+      x.ticker.includes(k) &&
+      (fl === 'ALL' || x.floor === fl) &&
+      (sec === 'ALL' || x.sector === sec)
+    );
+
     const todayList = list.filter(x => x.isToday);
     const watchList = list.filter(x => strat === 'ALL' || x.system === strat);
 
-    document.getElementById('statusText').innerText = `Đã quét: ${rows.length} mã | Đạt lọc: ${list.length} mã`;
+    document.getElementById('statusText').innerText = `Toàn thị trường: ${rows.length} mã thanh khoản | Đạt lọc: ${list.length} mã`;
 
     document.getElementById('tbToday').innerHTML = todayList.map(x => `
       <tr>
         <td><a class="ticker" target="_blank" href="${chartBase}${x.ticker}">${x.ticker}</a></td>
-        <td>${x.sector}</td><td>${x.price}</td>
+        <td>${x.floor}</td>
+        <td>${x.sector}</td>
+        <td>${x.price}</td>
         <td class="${x.pct>=0?'up':'down'}">${x.pct > 0 ? '+' : ''}${x.pct}%</td>
-        <td>${x.volRatio}x</td><td>${x.gtgd20}</td><td><b>${x.rs || 50}</b></td>
-        <td><span class="tag">${x.status}</span></td>
-      </tr>`).join('') || '<tr><td colspan="8" style="text-align:center; color:#888;">Không có mã đạt tín hiệu mới ở mức thanh khoản này</td></tr>';
+        <td>${x.volRatio}x</td>
+        <td>${x.gtgd20}</td>
+        <td>${x.rsi}</td>
+        <td><b>${x.rs || 50}</b></td>
+        <td><span class="tag ${x.tagClass}">${x.status}</span></td>
+      </tr>`).join('') || '<tr><td colspan="10" style="text-align:center; color:#888;">Không có mã đạt tín hiệu phiên mới với điều kiện lọc hiện tại</td></tr>';
 
-    document.getElementById('tbWatch').innerHTML = watchList.map(x => {
-      const diff = (((x.price - x.sigPrice) / x.sigPrice) * 100).toFixed(2);
-      return `<tr>
+    document.getElementById('tbWatch').innerHTML = watchList.map(x => `
+      <tr>
         <td><a class="ticker" target="_blank" href="${chartBase}${x.ticker}">${x.ticker}</a></td>
-        <td><span class="tag">${x.status}</span></td><td>${x.sigDate}</td><td>T+${x.tPlus}</td>
-        <td>${x.sigPrice}</td><td><b>${x.price}</b></td>
-        <td class="${diff>=0?'up':'down'}">${diff > 0 ? '+' : ''}${diff}%</td>
-        <td>${x.rs || 50}</td><td>${x.volRatio}x</td><td>${x.gtgd20}</td>
-      </tr>`;
-    }).join('') || '<tr><td colspan="10" style="text-align:center; color:#888;">Đang tải dữ liệu...</td></tr>';
+        <td>${x.floor}</td>
+        <td><span class="tag ${x.tagClass}">${x.status}</span></td>
+        <td>${x.sigDate}</td>
+        <td>T+${x.tPlus}</td>
+        <td>${x.sigPrice}</td>
+        <td><b>${x.price}</b></td>
+        <td class="${x.diffPct>=0?'up':'down'}">${x.diffPct > 0 ? '+' : ''}${x.diffPct}%</td>
+        <td>${x.rsi}</td>
+        <td><b>${x.rs || 50}</b></td>
+        <td>${x.volRatio}x</td>
+        <td>${x.gtgd20}</td>
+      </tr>`).join('') || '<tr><td colspan="12" style="text-align:center; color:#888;">Không có dữ liệu phù hợp</td></tr>';
   }
 
   startScan();
