@@ -1,106 +1,25 @@
-import json, os, time, requests
-from datetime import datetime, timedelta
-from concurrent.futures import ThreadPoolExecutor
+import json, os, requests
 
 os.makedirs('data', exist_ok=True)
-headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-    "Accept": "application/json"
-}
+headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+symbols = []
 
-# Bước 1: Lấy toàn bộ danh sách mã từ bảng giá công khai VPS (không bị chặn IP quốc tế)
-all_symbols = []
+# Thử lấy danh sách toàn bộ mã từ nguồn công khai VPS (không bị chặn)
 vps_host = "bgapidatafeed." + "vps.com.vn"
-
 for floor, path in [("HOSE", "getlistckindex/VNINDEX"), ("HNX", "getlistckindex/HNXIndex"), ("UPCOM", "getlistckindex/HNXUpcomIndex")]:
     try:
         res = requests.get(f"https://{vps_host}/{path}", headers=headers, timeout=15).json()
         for item in res:
             code = item.get("sym", "")
             if len(code) == 3 and code.isalpha():
-                all_symbols.append((code, floor))
-    except Exception as e:
-        print(f"Lỗi lấy danh sách {floor}:", e)
-
-# Loại bỏ trùng lặp nếu có
-all_symbols = list(set(all_symbols))
-print(f"Tìm thấy {len(all_symbols)} mã trên toàn thị trường. Đang quét lịch sử giá...")
-
-end_ts = int(time.time())
-start_ts = int((datetime.now() - timedelta(days=110)).timestamp())
-chart_host = "histdatafeed." + "vps.com.vn"
-
-# Bước 2: Quét dữ liệu nến ngày (D1) từ VPS
-def scan_stock(sym_info):
-    sym, floor = sym_info
-    try:
-        url = f"https://{chart_host}/tradingview/history?symbol={sym}&resolution=D&from={start_ts}&to={end_ts}"
-        res = requests.get(url, headers=headers, timeout=10).json()
-        closes = res.get("c", [])
-        vols = res.get("v", [])
-        times = res.get("t", [])
-        
-        if len(closes) < 25:
-            return None
-
-        price = closes[-1]
-        prev_price = closes[-2]
-        pct = round(((price - prev_price) / prev_price) * 100, 2) if prev_price > 0 else 0
-        
-        # Tính GTGD TB 20 phiên (tỷ đồng) và đột biến Vol/TB20
-        avg_vol20 = sum(vols[-20:]) / 20
-        vol_ratio = round(vols[-1] / avg_vol20, 2) if avg_vol20 > 0 else 0
-        gtgd20 = round(sum(closes[i] * vols[i] for i in range(-20, 0)) / 20 / 1e6, 2)
-        
-        if gtgd20 < 0.2:
-            return None
-
-        ret_60 = ((price - closes[0]) / closes[0]) * 100 if closes[0] > 0 else 0
-        ma20 = sum(closes[-20:]) / 20
-        
-        if vol_ratio >= 1.5 and price > ma20 and pct > 1.5:
-            sys_code, status, is_today = "XANHHONG", "Mới Xanh", True
-        elif price < ma20 * 0.92 and vol_ratio >= 1.3 and pct > 0:
-            sys_code, status, is_today = "BATDAY", "Bắt đáy", True
-        elif price > ma20 and ret_60 > 15:
-            sys_code, status, is_today = "TREND", "Đang Trend", False
-        else:
-            sys_code, status, is_today = "CHANSOMG", "Theo dõi SMC", False
-
-        sig_date = datetime.fromtimestamp(times[-1]).strftime("%d/%m")
-        return {
-            "ticker": sym,
-            "sector": floor,
-            "price": round(price, 2),
-            "pct": pct,
-            "volRatio": vol_ratio,
-            "gtgd20": gtgd20,
-            "ret60": ret_60,
-            "system": sys_code,
-            "status": status,
-            "sigDate": sig_date,
-            "tPlus": 0 if is_today else 3,
-            "sigPrice": round(prev_price if is_today else ma20, 2),
-            "isToday": is_today
-        }
+                symbols.append({"s": code, "n": floor})
     except Exception:
-        return None
+        pass
 
-results = []
-with ThreadPoolExecutor(max_workers=20) as executor:
-    for item in executor.map(scan_stock, all_symbols):
-        if item is not None:
-            results.append(item)
+# Lọc trùng lặp
+unique_symbols = list({v['s']: v for v in symbols}.values())
 
-results.sort(key=lambda x: x["ret60"])
-total = len(results)
-for idx, item in enumerate(results):
-    item["rs"] = int((idx / max(total - 1, 1)) * 99) if total > 1 else 50
-    del item["ret60"]
+with open('data/symbols.json', 'w', encoding='utf-8') as f:
+    json.dump(unique_symbols, f, ensure_ascii=False)
 
-results.sort(key=lambda x: x["gtgd20"], reverse=True)
-
-with open('data/stocks.json', 'w', encoding='utf-8') as f:
-    json.dump(results, f, ensure_ascii=False)
-
-print(f"Hoàn thành! Đã lưu {len(results)} mã cổ phiếu.")
+print(f"Đã lưu danh sách {len(unique_symbols)} mã toàn thị trường.")
