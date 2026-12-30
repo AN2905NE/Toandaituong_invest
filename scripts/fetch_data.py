@@ -1,19 +1,36 @@
 import json
 import os
-from vnstock import Screener
+import requests
 
-# Tạo thư mục data nếu chưa có
 os.makedirs('data', exist_ok=True)
 
-# Dùng bộ lọc có sẵn của vnstock để lấy toàn bộ chỉ số thị trường trong 1 lần gọi
-screener = Screener()
-df = screener.stock(params={"exchangeName": "HOSE,HNX,UPCOM"}, limit=2000)
+# Gọi trực tiếp API bộ lọc công khai của TCBS để lấy dữ liệu toàn thị trường
+url = "https://tcbs.com.vn"
+params = {
+    "exchangeName": "HOSE,HNX,UPCOM",
+    "page": 0,
+    "size": 2000
+}
+headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+}
 
-# Chọn lấy các cột quan trọng và đổi tên cho dễ dùng
-cols = ['ticker', 'exchange', 'close', 'pe', 'pb', 'roe', 'marketCap']
-df_clean = df[cols].fillna(0)
+response = requests.get(url, params=params, headers=headers)
+raw_data = response.json().get("data", [])
 
-# Xuất ra file JSON
-data = df_clean.to_dict(orient='records')
+# Lọc và chuẩn hóa các cột khớp với giao diện index.html của bạn
+danh_sach_sach = []
+for item in raw_data:
+    danh_sach_sach.append({
+        "ticker": item.get("ticker", ""),
+        "exchange": item.get("exchange", ""),
+        "close": item.get("price", 0),
+        "pe": item.get("pe", 0) or 0,
+        "pb": item.get("pb", 0) or 0,
+        "roe": (item.get("roe", 0) or 0) * 100
+    })
+
 with open('data/stocks.json', 'w', encoding='utf-8') as f:
-    json.dump(data, f, ensure_ascii=False)
+    json.dump(danh_sach_sach, f, ensure_ascii=False)
+
+print(f"Da lay thanh cong {len(danh_sach_sach)} ma co phieu!")
