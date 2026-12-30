@@ -4,33 +4,37 @@ from concurrent.futures import ThreadPoolExecutor
 
 os.makedirs('data', exist_ok=True)
 headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
     "Accept": "application/json"
 }
 
-# Bước 1: Lấy danh sách toàn bộ mã cổ phiếu trên 3 sàn từ nguồn mở SSI
+# Bước 1: Lấy toàn bộ danh sách mã từ bảng giá công khai VPS (không bị chặn IP quốc tế)
 all_symbols = []
-try:
-    url_list = "https://iboard-query." + "ssi.com.vn/stock/exchange/hose"
-    for floor in ["hose", "hnx", "upcom"]:
-        res = requests.get(f"https://ssi.com.vn{floor}", headers=headers, timeout=15).json()
-        for item in res.get("data", []):
-            code = item.get("stockSymbol", "")
-            if len(code) == 3 and code.isalpha():
-                all_symbols.append((code, floor.upper()))
-except Exception as e:
-    print("Lỗi lấy danh sách SSI:", e)
+vps_host = "bgapidatafeed." + "vps.com.vn"
 
-print(f"Tìm thấy {len(all_symbols)} mã. Bắt đầu quét...")
+for floor, path in [("HOSE", "getlistckindex/VNINDEX"), ("HNX", "getlistckindex/HNXIndex"), ("UPCOM", "getlistckindex/HNXUpcomIndex")]:
+    try:
+        res = requests.get(f"https://{vps_host}/{path}", headers=headers, timeout=15).json()
+        for item in res:
+            code = item.get("sym", "")
+            if len(code) == 3 and code.isalpha():
+                all_symbols.append((code, floor))
+    except Exception as e:
+        print(f"Lỗi lấy danh sách {floor}:", e)
+
+# Loại bỏ trùng lặp nếu có
+all_symbols = list(set(all_symbols))
+print(f"Tìm thấy {len(all_symbols)} mã trên toàn thị trường. Đang quét lịch sử giá...")
 
 end_ts = int(time.time())
 start_ts = int((datetime.now() - timedelta(days=110)).timestamp())
+chart_host = "histdatafeed." + "vps.com.vn"
 
-# Bước 2: Quét dữ liệu lịch sử giá D1 từ nguồn mở Entrade/DNSE (không chặn IP nước ngoài)
+# Bước 2: Quét dữ liệu nến ngày (D1) từ VPS
 def scan_stock(sym_info):
     sym, floor = sym_info
     try:
-        url = f"https://services.entrade." + f"com.vn/chart-api/v2/ohlcs/stock?from={start_ts}&to={end_ts}&symbol={sym}&resolution=1D"
+        url = f"https://{chart_host}/tradingview/history?symbol={sym}&resolution=D&from={start_ts}&to={end_ts}"
         res = requests.get(url, headers=headers, timeout=10).json()
         closes = res.get("c", [])
         vols = res.get("v", [])
@@ -46,7 +50,6 @@ def scan_stock(sym_info):
         # Tính GTGD TB 20 phiên (tỷ đồng) và đột biến Vol/TB20
         avg_vol20 = sum(vols[-20:]) / 20
         vol_ratio = round(vols[-1] / avg_vol20, 2) if avg_vol20 > 0 else 0
-        # Giá trên Entrade tính theo nghìn đồng (VD: 25.5), nhân khối lượng rồi chia 1e6 ra tỷ đồng
         gtgd20 = round(sum(closes[i] * vols[i] for i in range(-20, 0)) / 20 / 1e6, 2)
         
         if gtgd20 < 0.2:
@@ -55,7 +58,6 @@ def scan_stock(sym_info):
         ret_60 = ((price - closes[0]) / closes[0]) * 100 if closes[0] > 0 else 0
         ma20 = sum(closes[-20:]) / 20
         
-        # Phân loại tín hiệu kỹ thuật
         if vol_ratio >= 1.5 and price > ma20 and pct > 1.5:
             sys_code, status, is_today = "XANHHONG", "Mới Xanh", True
         elif price < ma20 * 0.92 and vol_ratio >= 1.3 and pct > 0:
@@ -85,12 +87,11 @@ def scan_stock(sym_info):
         return None
 
 results = []
-with ThreadPoolExecutor(max_workers=15) as executor:
+with ThreadPoolExecutor(max_workers=20) as executor:
     for item in executor.map(scan_stock, all_symbols):
         if item is not None:
             results.append(item)
 
-# Bước 3: Xếp hạng RS (0-99) và sắp xếp thanh khoản
 results.sort(key=lambda x: x["ret60"])
 total = len(results)
 for idx, item in enumerate(results):
